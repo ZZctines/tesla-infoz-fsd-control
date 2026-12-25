@@ -1,0 +1,14 @@
+# 变量（先执行）
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin:/usr/local/bin
+G=/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0
+CG=/var/car-menu/libGUI.patch
+# 副本不存在先复制（原厂基线校验：87861240 字节）
+[ -f $CG ] || { cp -f $G $CG && chmod 644 $CG; }
+
+# 1  VehicleUtils::hasFSDControl() 恒 true
+  # 作用: FSD 控制权恒有（VehicleUtils::hasFSDControl() 恒 true）
+  # 逻辑: 函数体改 mov eax,1; ret —— 恒 true
+  # 函数: VehicleUtils::hasFSDControl()
+od -An -tx1 -j 63995552 -N 16 $CG | tr -d ' \n'; echo   # 415741564155415455534883ec486448
+printf '\xb8\x01\x00\x00\x00\xc3\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90' | dd of=$CG bs=1 seek=63995552 conv=notrunc
+od -An -tx1 -j 63995552 -N 16 $CG | tr -d ' \n'; echo   # b801000000c390909090909090909090
