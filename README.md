@@ -4,18 +4,29 @@
 
 ## 作用
 
-让车机认为本车拥有 FSD 控制权。
+放开 FSD 控制权与相关能力：FSD 控制、批准区域、FSD 应用、允许 FSD 控制、允许自动启用 FSD、驻车启动 FSD、FSD 面板启动、驻车启动偏好、FSD 目的地行为、DAS 驻车启动、DAS 全自动驾驶、DAS 全自动驾驶启用。GUI 与 VAPI 两库各 12 处，共 24 处。
 
 ## 改动项
 
 | 函数 / 位置 | 作用 |
 |---|---|
-| VehicleUtils::hasFSDControl() 恒 true | `hasFSDControl()` 恒返回 true，车机 UI 与逻辑认为 FSD 控制权始终可用。 |
+| VehicleUtils::hasFSDControl()（GUI FILE 63995552 / VAPI FILE 7693984） | FSD 控制权 恒 true |
+| VehicleUtils::isCarLocalizedToFsdApprovedRegion()（GUI FILE 63981584 / VAPI FILE 7680016） | FSD 批准区域 恒 true |
+| VehicleUtils::hasFsdApp()（GUI FILE 63857824 / VAPI FILE 7556256） | FSD 应用 恒 true |
+| VehicleUtils::allowFSDControl()（GUI FILE 64005184 / VAPI FILE 7703616） | 允许 FSD 控制 恒 true |
+| VehicleUtils::allowAutoEnableFsd()（GUI FILE 63860672 / VAPI FILE 7559104） | 允许自动启用 FSD 恒 true |
+| VehicleUtils::hasStartFsdFromPark()（GUI FILE 64004080 / VAPI FILE 7702512） | 驻车启动 FSD 恒 true |
+| VehicleUtils::startFsdFromFsdPanelEnabled()（GUI FILE 64004512 / VAPI FILE 7702944） | FSD 面板启动 恒 true |
+| VehicleUtils::enableStartFsdFromParkPreference()（GUI FILE 64004352 / VAPI FILE 7702784） | 驻车启动偏好 恒 true |
+| VehicleUtils::hasFsdDestinationBehavior()（GUI FILE 64004672 / VAPI FILE 7703104） | FSD 目的地行为 恒 true |
+| DasUtils::startFsdFromParkEnabled()（GUI FILE 47042240 / VAPI FILE 7968896） | DAS 驻车启动 恒 true |
+| DasUtils::hasFullSelfDriving()（GUI FILE 47040880 / VAPI FILE 7967536） | DAS 全自动驾驶 恒 true |
+| DasUtils::fullSelfDrivingEnabled()（GUI FILE 47041008 / VAPI FILE 7967664） | DAS 全自动驾驶启用 恒 true |
 
 ## 涉及文件与服务
 
-- 文件：`/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0`（副本 `/var/car-menu/libGUI.patch`）
-- 服务：`sv restart qtcar`
+- 文件：`/usr/tesla/UI/lib/libQtCarGUI.so.1.0.0`（副本 `/var/car-menu/libGUI.patch`）、`/usr/tesla/UI/lib/libQtCarVAPI.so.1.0.0`（副本 `/var/car-menu/libVAPI.patch`）
+- 服务：`sv restart qtcar` / `sv restart qtcar-vehicle`
 
 ## 安装（实车，root）
 
@@ -23,23 +34,26 @@
 export PATH=/bin:/usr/bin:/sbin:/usr/sbin:/usr/local/bin
 # 1) 若副本不存在先复制：cp -f <原库> <副本> && chmod 644 <副本>
 # 2) 按 patches.txt 逐条执行 dd（每条带 od 校验）
-# 3) 挂载：umount /<原路径>; mount --bind <副本> <原路径>;
+# 3) 挂载：umount -l <原路径>; mount --bind <副本> <原路径>;
 #          mount -o remount,bind,exec,nosuid,nodev <原路径>
-# 4) 重启：`sv restart qtcar`
+# 4) 重启：sv restart qtcar && sv restart qtcar-vehicle
 ```
 
 ## 校验（安装后）
+
 ```bash
-od -An -tx1 -j 63995552 -N 16 /var/car-menu/libGUI.patch | tr -d ' \n'; echo
-# 期望：b801000000c390909090909090909090
-od -An -tx1 -j 63995552 -N 16 /usr/tesla/UI/lib/libQtCarGUI.so.1.0.0 | tr -d ' \n'; echo
-# 已 bind 时同期望；未 bind 是原字节 415741564155415455534883ec486448
+# GUI hasFSDControl（63995552）
+od -An -tx1 -j 63995552 -N 8 /var/car-menu/libGUI.patch | tr -d ' \n'; echo   # 期望 b001c39090
+# VAPI hasFSDControl（7693984）
+od -An -tx1 -j 7693984 -N 8 /var/car-menu/libVAPI.patch | tr -d ' \n'; echo   # 期望 b001c39090
+# 其余同 patches.txt 每条后的 od 期望
 ```
 
 ## 回退
+
 ```bash
-umount /usr/tesla/UI/lib/libQtCarGUI.so.1.0.0 && sv restart qtcar
-# 或写回原字节：printf '\x41\x57\x41\x56\x41\x55\x41\x54\x55\x53\x48\x83\xec\x48\x64\x48' | dd of=/var/car-menu/libGUI.patch bs=1 seek=63995552 conv=notrunc
+umount /usr/tesla/UI/lib/libQtCarGUI.so.1.0.0 && umount /usr/tesla/UI/lib/libQtCarVAPI.so.1.0.0
+sv restart qtcar && sv restart qtcar-vehicle
 ```
 
 ## 说明
